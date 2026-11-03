@@ -1,0 +1,14 @@
+[Unit]
+Description=arXiv daily AI-for-Science digest
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=CHANGE_ME
+WorkingDirectory=/opt/arxiv-daily
+ExecStart=/usr/bin/python3 /opt/arxiv-daily/arxiv_digest.py
+Environment=PYTHONUNBUFFERED=1
+StandardOutput=journal
+StandardError=journal
+TimeoutStartSec=1800

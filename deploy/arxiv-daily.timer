@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the arXiv digest daily before the 09:00 release
+
+[Timer]
+OnCalendar=*-*-* 08:50:00 Asia/Shanghai
+Persistent=true
+Unit=arxiv-daily.service
+
+[Install]
+WantedBy=timers.target

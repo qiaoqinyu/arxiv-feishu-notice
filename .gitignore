@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+config.env
+api-keys.env
+state.json
+*.md.bak

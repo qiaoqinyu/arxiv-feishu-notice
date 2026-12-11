@@ -90,18 +90,14 @@ Every credential is read from the process environment first, then from `~/.confi
   (paper fields plus `deferrals` / `deferred_since` / `last_miss`), `unscreened` (entries whose screening batch
   failed) and `last_run`. Only a paper that actually reached the reader is marked pushed, so a rerun sends exactly what
   was still missing instead of skipping the day.
-- **A paper alphaXiv has not indexed yet is carried, not degraded.** A fresh batch is unreadable until some hours
-  after its 09:00 release, so anything alphaXiv returns no content for waits in `pending` and rides along with a
+- **A paper alphaXiv has not indexed yet is carried, not degraded.** When alphaXiv returns no content, the paper waits in `pending` and rides along with a
   later digest, which says so in its header. After `MAX_DEFERRALS = 3` days it is pushed anyway with title and
   reason only, so nothing waits forever.
 - **Deferrals count once per day.** `keep_pending(bump=True)` only increments when `last_miss` is an earlier date;
   a few manual reruns therefore cannot use up the three days a batch needs to appear in alphaXiv.
 - **A failed push marks nothing.** If Feishu rejects the message, every candidate returns to `pending` so the next
   run re-sends them; `--no-feishu` previews neither read nor write the ledger.
-- **A two-day run gap is detected, not silently absorbed.** `state.json` carries `last_run`, and a gap over 30
-  hours puts a warning line in the digest and sends one alert. The RSS feed only holds the current announcement,
-  so a batch announced during an outage is unrecoverable from it; the point is that the reader is told rather
-  than left assuming nothing was published.
+- **Missed weekday announcements are surfaced in the digest, not as failure alerts.** `missed_announcements()` compares the current announcement date against the latest prior date in `state["last_pushed"]` and lists any weekday strictly in between. When any weekday was missed, the digest header adds a single `⚠️` line naming those dates (they may be arXiv holidays, or unscreened batches the RSS feed no longer carries); weekend gaps and late runs on consecutive announcements never warn, and `alert()` stays reserved for fatal runs that produce no digest.
 - **Retention is bounded on both sides.** Digests are about 20 KB each, so `prune_outputs()` deletes its own
   `<YYYY-MM-DD>.md` files older than `KEEP_DIGEST_DAYS = 365` (7 MB a year, nothing a reader would revisit is
   lost); `save_state()` drops `unscreened` entries older than 14 days, since a batch the feed no longer carries
@@ -110,7 +106,7 @@ Every credential is read from the process environment first, then from `~/.confi
 - **Server-side growth is already capped.** journald runs with `SystemMaxUse=500M` system-wide (251 MB used at
   deployment) and one digest run adds about 25 KB of log lines; no extra log rotation is needed.
 - **Run once a day from the scheduler only.** A local run also pushes and consumes the queue, so keep previews at
-  `--no-feishu` while the VPS owns the 08:50 schedule.
+  `--no-feishu` while the VPS owns the schedule.
 - **A failed batch is disclosed, not hidden.** The digest header names the batch, the file gets a `.partial` suffix, and the exit code is non-zero; do not silently report a lower count.
 - **Never let a failed run replace a good digest.** All-failed runs write nothing; partial runs write `.partial.md`.
 - **Scope is 分子晶体 / 材料 / 分子 / 化学 only.** Physics, biology, medicine, and generic ML methodology are out of scope by request; the screening prompt excludes them explicitly and any hit the model labels outside the four topics is dropped with a warning. Do not widen the scope without asking.
@@ -127,8 +123,8 @@ Runs are scheduled, not interactive: reuse the script as-is.
 |---|---|
 | Code | install `arxiv_digest.py` wherever the scheduler can read it |
 | Credentials | `~/.config/api-keys.env`, mode 600, holding the variables listed under "What it reads" |
-| Units | a `oneshot` service running as the owning user with `PYTHONUNBUFFERED=1`, plus a timer with `OnCalendar=*-*-* 08:50:00 <your timezone>` and `Persistent=true` |
+| Units | a `oneshot` service running as the owning user with `PYTHONUNBUFFERED=1`, plus a timer with `OnCalendar=*-*-* 10:30:00 Asia/Shanghai` and `Persistent=true` |
 | Logs | `journalctl -u <service>` |
 | Output | `<out dir>/<date>.md`, ledger at `~/.cache/arxiv-daily/state.json` |
 
-Trigger a run with `systemctl start --no-block <service>`; a blocking `start` waits the full 3–4 minutes, and killing that client cancels the run. The timer starts at 08:50 so the digest arrives by 09:00. Consequence to expect: the newest feed batch is released at 09:00, so it is always still unindexed at run time and is carried to the next day by design; the papers a run actually pushes are the previous release, which alphaXiv has indexed.
+Start a manual run with `systemctl start --no-block <service>`. The default polling window ends at 13:30 local time. A later release needs another run; do not use `--force` for that check.

@@ -11,4 +11,4 @@ ExecStart=/usr/bin/python3 /opt/arxiv-daily/arxiv_digest.py
 Environment=PYTHONUNBUFFERED=1
 StandardOutput=journal
 StandardError=journal
-TimeoutStartSec=1800
+TimeoutStartSec=4h
